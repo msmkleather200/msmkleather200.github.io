@@ -243,4 +243,4 @@ owInit=true},e=>console.error(e))}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('#ib').style.display='inline-block'});
 $('#ib').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('#ib').style.display='none'};
 addEventListener('appinstalled',()=>{$('#ib').style.display='none'});
-</script></body></html>
+</script><script src="mail.js"></script></body></html>
