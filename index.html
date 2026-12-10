@@ -9,6 +9,7 @@
 <meta property="og:url" content="https://msmkleather200.github.io/">
 <meta property="og:image" content="https://msmkleather200.github.io/icon-512.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"M.K. Leather","alternateName":["M/S, M.K. Leather","MK Leather"],"url":"https://msmkleather200.github.io/"}</script>
+<script src="ocode.js"></script>
 <script src="anim.js?v=5" defer></script>
  <script src="ai.js?v=2" defer></script>
 <meta property="og:type" content="website"><meta property="og:site_name" content="M.K. Leather"><meta property="og:title" content="M.K. Leather"><meta property="og:description" content="প্রিমিয়াম কোয়ালিটি লেদার পণ্য - ক্যাশ অন ডেলিভারি।"><meta property="og:locale" content="bn_BD">
@@ -556,7 +557,7 @@ if(selV&&sub<(+selV.min||0)){e.textContent='এই ভাউচারের জ�
 if(selV&&CVM[selV.id]&&CVM[selV.id].used){e.textContent='ভাউচারটি আগেই ব্যবহার হয়ে গেছে।';selV=null;tot(sub);return}
 const vd=vdisc(selV,sub,dc),vo=selV?{id:selV.id,type:selV.type,value:selV.value||0}:null;
 $('#ob').disabled=true;e.textContent='';
-try{const ref=db.collection('orders').doc(),bt=db.batch(),oc=(()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=new Uint32Array(6);crypto.getRandomValues(r);return Array.from(r,x=>A[x%A.length]).join('')})();
+try{const ref=db.collection('orders').doc(),bt=db.batch(),oc=await mkCode();
 bt.set(ref,{uid:user.uid,email:user.email,name:v('cn1'),phone:v('cp'),district:v('cd'),area:v('cu'),address:v('ca'),items:it,subtotal:sub,delivery:dc,discount:vd,voucher:vo,total:sub+dc-vd,payment:'cod',status:'নতুন',code:oc,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
 if(selV)bt.update(db.collection('users').doc(user.uid).collection('cv').doc(selV.id),{used:true,usedAt:firebase.firestore.FieldValue.serverTimestamp(),oid:ref.id});
 await bt.commit();const r=ref;
