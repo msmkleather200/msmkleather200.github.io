@@ -4,7 +4,11 @@
   const SID = 'service_io30d5x';
   const TID = 'template_nkft4of';
   const SITE = 'https://msmkleather200.github.io';
+  const WORKER = 'https://muddy-flower-d91b.msmkleather200.workers.dev';
   const SKIP = ['নতুন', 'বাতিল'];
+
+  const bn = function (n) { return String(n).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); };
+  const tk = function (n) { return '৳' + bn(+n || 0); };
 
   let lib = null;
   function load() {
@@ -20,17 +24,38 @@
 
   function say(m) { try { if (typeof toast2 === 'function') toast2(m); } catch (e) {} }
 
-  function note(o) {
+  /* প্রতিটা ধাপের শিরোনাম, মূল বার্তা আর ডেলিভারির তথ্য */
+  function info(o) {
     const dh = /ঢাকা|dhaka/i.test(String(o.district || ''));
     const t = dh ? '১ দিনের মধ্যে' : '৪ থেকে ৫ দিনের মধ্যে';
-    const more = ' পরিস্থিতিভেদে একটু বেশি সময় লাগতে পারে।';
+    const time = 'আপনার এলাকায় আনুমানিক ' + t + ' ডেলিভারি দেওয়া হবে। কুরিয়ার বা আবহাওয়ার কারণে পরিস্থিতিভেদে একটু বেশি সময় লাগতে পারে।';
     switch (o.status) {
-      case 'কনফার্মড': return 'আপনার অর্ডারটি কনফার্ম হয়েছে। আনুমানিক ' + t + ' ডেলিভারি হবে।' + more;
-      case 'প্রস্তুত হচ্ছে': return 'আপনার পণ্যটি প্রস্তুত করা হচ্ছে। আনুমানিক ' + t + ' ডেলিভারি হবে।' + more;
-      case 'পাঠানো হয়েছে': return 'আপনার পণ্যটি পাঠানো হয়েছে। খুব শীঘ্রই পৌঁছে যাবে।';
-      case 'ডেলিভারি সম্পন্ন': return 'আপনার পণ্যটি ডেলিভারি সম্পন্ন হয়েছে। আমাদের কাছ থেকে কেনার জন্য ধন্যবাদ।';
+      case 'কনফার্মড':
+        return {
+          headline: 'আপনার অর্ডারটি কনফার্ম হয়েছে!',
+          message: 'M/S, M.K. Leather থেকে কেনাকাটা করার জন্য আপনাকে আন্তরিক ধন্যবাদ। আপনার অর্ডারটি সফলভাবে কনফার্ম করা হয়েছে এবং আমাদের টিম এখন পণ্যটি প্রস্তুতের কাজ শুরু করছে।',
+          note: time + ' পণ্য হাতে পেয়ে মূল্য পরিশোধ করবেন (ক্যাশ অন ডেলিভারি)।'
+        };
+      case 'প্রস্তুত হচ্ছে':
+        return {
+          headline: 'আপনার অর্ডারটি প্রস্তুত করা হচ্ছে',
+          message: 'আপনার পণ্যটি যত্নের সাথে যাচাই ও প্যাকেজিং করা হচ্ছে। প্রস্তুত হওয়ামাত্র আমরা সেটি কুরিয়ারে পাঠিয়ে দেব এবং আপনাকে আবার জানাব।',
+          note: time
+        };
+      case 'পাঠানো হয়েছে':
+        return {
+          headline: 'আপনার অর্ডারটি পাঠানো হয়েছে',
+          message: 'আপনার পণ্যটি কুরিয়ারে হস্তান্তর করা হয়েছে। ডেলিভারি ম্যান আপনাকে ফোন করতে পারেন, তাই অনুগ্রহ করে ফোনটি চালু রাখুন।',
+          note: 'পণ্য খুব শীঘ্রই আপনার ঠিকানায় পৌঁছে যাবে। পণ্য হাতে পেয়ে পরীক্ষা করে মূল্য পরিশোধ করবেন।'
+        };
+      case 'ডেলিভারি সম্পন্ন':
+        return {
+          headline: 'আপনার অর্ডারটি ডেলিভারি সম্পন্ন হয়েছে',
+          message: 'আমাদের ওপর আস্থা রাখার জন্য আপনাকে ধন্যবাদ। আশা করি পণ্যটি আপনার পছন্দ হয়েছে।',
+          note: 'পণ্যটি কেমন লাগল জানাতে আমাদের সাইটের "মাই অ্যাকাউন্ট" থেকে একটি রিভিউ দিলে আমরা খুশি হব।'
+        };
     }
-    return '';
+    return { headline: o.status, message: '', note: '' };
   }
 
   async function handle(doc) {
@@ -56,19 +81,28 @@
     if (prev === null) return;
 
     const items = Array.isArray(o.items) ? o.items : [];
-    const pname = items.map(function (i) {
-      return String(i.n || '') + (i.col ? ' (' + i.col + ')' : '') + ' × ' + (i.qty || 1);
-    }).join(', ');
+    const inf = info(o);
     const params = {
       to_email: to,
       name: o.name || 'গ্রাহক',
       order_id: String(o.code || o.oid || doc.id.slice(0, 8).toUpperCase()).replace(/^#/, ''),
       status: status,
-      product_image: SITE + '/icon-192.png',
-      product_name: pname,
-      total: o.total,
-      delivery_note: note(o),
-      product_link: SITE + '/'
+      headline: inf.headline,
+      message: inf.message,
+      delivery_note: inf.note,
+      logo: SITE + '/icon-192.png',
+      orders: items.map(function (i) {
+        return {
+          iimg: WORKER + '/img/' + encodeURIComponent(i.id) + '/' + (i.ci || 0),
+          iname: String(i.n || ''),
+          idetail: [i.col, i.sz ? 'সাইজ ' + bn(i.sz) : '', '× ' + bn(i.qty || 1)].filter(Boolean).join(' · '),
+          iprice: tk((+i.p || 0) * (+i.qty || 1))
+        };
+      }),
+      subtotal: tk(o.subtotal),
+      disc: (+o.discount > 0) ? [{ dlabel: 'ভাউচার ছাড়', damt: '−' + tk(o.discount) }] : [],
+      delivery: tk(o.delivery),
+      total: tk(o.total)
     };
     try {
       await load();
