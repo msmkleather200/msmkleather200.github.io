@@ -62,7 +62,7 @@
     const params = {
       to_email: to,
       name: o.name || 'গ্রাহক',
-      order_id: String(o.oid || doc.id.slice(0, 8).toUpperCase()).replace(/^#/, ''),
+      order_id: String(o.code || o.oid || doc.id.slice(0, 8).toUpperCase()).replace(/^#/, ''),
       status: status,
       product_image: SITE + '/icon-192.png',
       product_name: pname,
@@ -93,4 +93,9 @@
       });
     }, function (e) { console.error(e); });
   });
+
+  /* অর্ডার আইডি দেখানো ও সার্চের ফাইল (orderid.js) এখান থেকেই চালু হয় */
+  const s = document.createElement('script');
+  s.src = 'orderid.js?v=1';
+  document.head.appendChild(s);
 })();
