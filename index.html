@@ -565,7 +565,7 @@ try{fetch('https://muddy-flower-d91b.msmkleather200.workers.dev/notify',{method:
 if(selV&&CVM[selV.id])CVM[selV.id].used=true;selV=null;
 if(window._fc){cart=[];save()}
 it.forEach(i=>{try{db.collection('products').doc(String(i.id)).update({sold:firebase.firestore.FieldValue.increment(i.qty)}).catch(()=>{})}catch(_){}});
-M(`<h3>অর্ডার সফল হয়েছে ✅</h3><p style="margin:10px 0">ধন্যবাদ ${esc(v('cn1'))}! আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব।</p><p>অর্ডার আইডি: <b>${oc}</b></p><p>সর্বমোট: <b>৳${bn(sub+dc-vd)}</b> (ক্যাশ অন ডেলিভারি)</p><button class="btn" onclick="closeM()">শপিং চালিয়ে যান</button>`)}
+M(`<h3>অর্ডার সফল হয়েছে ✅</h3><p style="margin:10px 0">ধন্যবাদ ${esc(v('cn1'))}! আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব।</p><p>অর্ডার আইডি: <b>${oc}</b></p><p style="font-size:12px;color:#7a6a4a">আমাদের মেইল না পেলে স্প্যাম ফোল্ডার দেখুন এবং "Not spam" চাপুন।</p><p>সর্বমোট: <b>৳${bn(sub+dc-vd)}</b> (ক্যাশ অন ডেলিভারি)</p><button class="btn" onclick="closeM()">শপিং চালিয়ে যান</button>`)}
 catch(x){e.textContent='অর্ডার হয়নি: '+er(x);$('#ob').disabled=false}}
 
 function authM(v,msg){const T={login:'লগইন',signup:'নতুন অ্যাকাউন্ট',forgot:'পাসওয়ার্ড ভুলে গেছেন?'};let h=`<h3>${T[v]}</h3>${msg?`<p class="lb">${msg}</p>`:''}`;
