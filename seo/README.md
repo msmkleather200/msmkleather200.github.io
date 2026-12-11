@@ -44,3 +44,16 @@ Google-কে প্রধান নাম হিসেবে M.K. Leather জ�
 - Google-এ শুধু leather লিখলে এই সাইটকে প্রথমে দেখানোর কোনো metadata বা কোড নেই।
 - ব্যবসার ঠিকানা, ফোন, সামাজিক প্রোফাইল বা রেটিং যাচাই ছাড়া structured data-তে বানিয়ে যোগ করা যাবে না।
 - ভবিষ্যতে ব্র্যান্ডের নাম বদলালে homepage metadata, structured data, manifest এবং এই ফাইল একসঙ্গে আপডেট করতে হবে।
+
+
+## Leather keyword search-এর জন্য অতিরিক্ত কাজ
+
+Homepage-এ ব্যবহারকারীর জন্য দৃশ্যমান, স্বাভাবিক ভাষার একটি পরিচিতি যোগ করা হয়েছে: M.K. Leather বাংলাদেশের একটি online leather products shop; এতে leather wallet, leather bag, leather shoes এবং leather belt-এর উল্লেখ আছে। এটি Google-কে পেজের বিষয়বস্তু বুঝতে সাহায্য করতে পারে; তবে শুধু শব্দ যোগ করলেই নির্দিষ্ট সার্চে প্রদর্শনের নিশ্চয়তা হয় না।
+
+### বর্তমান সাইটের গুরুত্বপূর্ণ SEO সীমাবদ্ধতা
+
+- বর্তমান পণ্যের তালিকা index.html-এ JavaScript দিয়ে Firestore-এর products collection থেকে লোড হয়।
+- sitemap.xml-এ আপাতত homepage URL-ই আছে। আলাদা crawlable product URL না থাকলে প্রতিটি পণ্যকে আলাদা Google result হিসেবে দেখানো কঠিন হতে পারে।
+- ভবিষ্যতে পণ্যের জন্য আলাদা স্থায়ী URL, server-rendered বা pre-rendered product content, প্রতিটি পণ্যের unique title/description, এবং product image alt text যোগ করা উচিত।
+- পণ্যের নাম/বিবরণে যে উপাদান বা বৈশিষ্ট্য বাস্তবে সত্য, শুধু সেটিই লিখতে হবে। অপ্রাসঙ্গিকভাবে বারবার “leather” বসানো যাবে না।
+- leather একটি broad keyword। এটি দিয়ে সাইট দেখানোর নিশ্চয়তা নেই; leather wallet Bangladesh বা leather bag Bangladesh-এর মতো নির্দিষ্ট সার্চে প্রাসঙ্গিক কনটেন্ট তৈরি করা অধিক বাস্তবসম্মত।
