@@ -1,7 +1,7 @@
 {
-  "name": "M/S, M.K. Leather",
-  "short_name": "MS MK Leather",
-  "description": "প্রিমিয়াম লেদার মানিব্যাগ, জুতা, ব্যাগ ও বেল্ট",
+  "name": "M.K. Leather",
+  "short_name": "MK Leather",
+  "description": "M.K. Leather - Genuine leather wallets, shoes, handbags and belts in Bangladesh.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
