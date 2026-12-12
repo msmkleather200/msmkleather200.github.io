@@ -72,31 +72,86 @@
   }
   function setStatus(t) { stat.textContent = t; mic.classList.toggle('ls', st.mode === 'listening'); }
 
+  var TTS = W.replace(/\/ai$/, '/tts');
+  var aud = null, gUrl = null, spkId = 0;
+
+  function pcm2wav(b64, rate) {
+    var bin = atob(b64 || ''), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    function w(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n, true);
+    var u = new Uint8Array(buf, 44); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  function primeAudio() {
+    try {
+      if (!aud) aud = new Audio();
+      aud.src = URL.createObjectURL(pcm2wav('', 24000));
+      var pr = aud.play(); if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+  }
+
   function pickVoice() {
     if (!syn) return null;
     var v = syn.getVoices() || [];
-    for (var i = 0; i < v.length; i++) if (/^bn/i.test(v[i].lang)) return v[i];
+    for (var i = 0; i < v.length; i++) if (/^bn/i.test(v[i].lang) || /bengali|bangla/i.test(v[i].name)) return v[i];
     return null;
   }
-  function speak(text, cb) {
-    var done = false, to;
-    function fin2() { if (done) return; done = true; clearTimeout(to); if (st.mode === 'speaking') st.mode = 'idle'; if (cb) cb(); }
-    if (!syn || !window.SpeechSynthesisUtterance) { fin2(); return; }
+
+  function serverSpeak(text, cb) {
+    var id = ++spkId, done = false;
+    function fin2() { if (done) return; done = true; if (id === spkId && st.mode === 'speaking') st.mode = 'idle'; if (cb) cb(); }
+    st.mode = 'speaking'; setStatus('বলছি...');
+    var useCache = (text === GREET && gUrl);
+    var get = useCache ? Promise.resolve(gUrl) : fetch(TTS, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok || !j.audio) throw new Error('no-audio');
+      var m = /rate=(\d+)/.exec(j.mime || ''), rate = m ? parseInt(m[1], 10) : 24000;
+      var url = URL.createObjectURL(pcm2wav(j.audio, rate));
+      if (text === GREET) gUrl = url;
+      return url;
+    });
+    get.then(function (url) {
+      if (id !== spkId || !st.open && !st.min) { fin2(); return; }
+      if (!aud) aud = new Audio();
+      aud.onended = fin2;
+      aud.onerror = function () { addMsg('sys', 'ভয়েস চালানো যায়নি। লেখা দেখুন।'); fin2(); };
+      aud.src = url;
+      var pr = aud.play();
+      if (pr && pr.catch) pr.catch(function () { addMsg('sys', 'ব্রাউজার ভয়েস আটকে দিয়েছে। মাইক বোতাম চাপুন।'); fin2(); });
+    }).catch(function () { addMsg('sys', 'ভয়েস আনা যায়নি। উত্তর লেখায় দেখুন।'); fin2(); });
+  }
+
+  function browserSpeak(text, cb) {
+    var started = false, done = false, to, hard;
+    function fin2(ok) { if (done) return; done = true; clearTimeout(to); clearTimeout(hard); if (st.mode === 'speaking') st.mode = 'idle'; cb(ok); }
     try {
       syn.cancel();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = 'bn-BD'; var v = pickVoice(); if (v) u.voice = v;
-      u.rate = 1; u.onend = fin2; u.onerror = fin2;
+      u.rate = 1; u.onstart = function () { started = true; };
+      u.onend = function () { fin2(true); };
+      u.onerror = function () { fin2(started); };
       st.mode = 'speaking'; setStatus('বলছি...');
       syn.speak(u);
-      to = setTimeout(fin2, Math.max(6000, text.length * 160));
-    } catch (e) { fin2(); }
+      to = setTimeout(function () { if (!started) { try { syn.cancel(); } catch (e) {} fin2(false); } }, 2500);
+      hard = setTimeout(function () { fin2(started); }, Math.max(8000, text.length * 180));
+    } catch (e) { fin2(false); }
+  }
+
+  var useServer = false;
+  function speak(text, cb) {
+    if (!syn || !window.SpeechSynthesisUtterance || useServer || !pickVoice()) { useServer = true; serverSpeak(text, cb); return; }
+    browserSpeak(text, function (ok) { if (ok) { if (cb) cb(); } else { useServer = true; serverSpeak(text, cb); } });
   }
 
   function stopAll() {
     try { if (st.rec) { st.rec.onend = null; st.rec.abort(); } } catch (e) {}
     st.rec = null;
     try { if (syn) syn.cancel(); } catch (e) {}
+    try { spkId++; if (aud) { aud.onended = null; aud.pause(); } } catch (e) {}
     st.mode = 'idle';
   }
 
@@ -190,7 +245,7 @@
 
   function openP() {
     if (st.open) return;
-    st.open = true; panel.classList.add('on'); fab.classList.add('act');
+    st.open = true; panel.classList.add('on'); fab.classList.add('act'); primeAudio();
     if (st.min) { st.min = false; st.idle = 0; listen(); return; }
     msgs.innerHTML = ''; st.hist = []; st.idle = 0; st.busy = false;
     addMsg('ai', GREET);
