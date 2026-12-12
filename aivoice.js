@@ -62,7 +62,7 @@
     fb.querySelector('button').onclick = function () { var t = fin.value.trim(); fin.value = ''; if (t) handle(t); };
     fin.onkeydown = function (e) { if (e.key === 'Enter') { var t = fin.value.trim(); fin.value = ''; if (t) handle(t); } };
     if (!SR) fb.style.display = 'flex';
-    if (syn && syn.onvoiceschanged !== undefined) syn.onvoiceschanged = function () {};
+    if (syn && syn.onvoiceschanged !== undefined) syn.onvoiceschanged = loadVoices;
   }
 
   function addMsg(k, t) { var d = el('div', 'mkai-b ' + k); d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
@@ -92,11 +92,28 @@
     } catch (e) {}
   }
 
-  function pickVoice() {
-    if (!syn) return null;
-    var v = syn.getVoices() || [];
-    for (var i = 0; i < v.length; i++) if (/^bn/i.test(v[i].lang) || /bengali|bangla/i.test(v[i].name)) return v[i];
-    return null;
+  var VCACHE = [], failBn = false, failEn = false;
+  function loadVoices() { try { VCACHE = (syn && syn.getVoices()) || []; } catch (e) { VCACHE = []; } return VCACHE; }
+  function rank(v, bn) {
+    var l = String(v.lang || '').replace('_', '-').toLowerCase(), n = String(v.name || '').toLowerCase();
+    if (bn) {
+      if (l === 'bn-bd') return 0;
+      if (l === 'bn-in') return 1;
+      if (l.indexOf('bn') === 0) return 2;
+      if (/bengali|bangla|বাংলা/.test(n)) return 3;
+      return 99;
+    }
+    if (l === 'en-in') return 0;
+    if (l === 'en-gb') return 1;
+    if (l === 'en-us') return 2;
+    if (l.indexOf('en') === 0) return 3;
+    return 99;
+  }
+  function voicesFor(text) {
+    var bn = /[\u0980-\u09FF]/.test(text), all = loadVoices(), out = [];
+    for (var i = 0; i < all.length; i++) { var r = rank(all[i], bn); if (r < 99) out.push({ v: all[i], r: r }); }
+    out.sort(function (x, y) { return x.r - y.r; });
+    return out.map(function (x) { return x.v; }).slice(0, 4);
   }
 
   function serverSpeak(text, cb) {
@@ -125,26 +142,35 @@
   }
 
   function browserSpeak(text, cb) {
-    var started = false, done = false, to, hard;
-    function fin2(ok) { if (done) return; done = true; clearTimeout(to); clearTimeout(hard); if (st.mode === 'speaking') st.mode = 'idle'; cb(ok); }
-    try {
-      syn.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'bn-BD'; var v = pickVoice(); if (v) u.voice = v;
-      u.rate = 1; u.onstart = function () { started = true; };
-      u.onend = function () { fin2(true); };
-      u.onerror = function () { fin2(started); };
-      st.mode = 'speaking'; setStatus('বলছি...');
-      syn.speak(u);
-      to = setTimeout(function () { if (!started) { try { syn.cancel(); } catch (e) {} fin2(false); } }, 2500);
-      hard = setTimeout(function () { fin2(started); }, Math.max(8000, text.length * 180));
-    } catch (e) { fin2(false); }
+    var cands = voicesFor(text), k = 0, isBn = /[\u0980-\u09FF]/.test(text);
+    if (!cands.length) { cb(false); return; }
+    function tryNext() {
+      if (k >= cands.length || k >= 2) { if (isBn) failBn = true; else failEn = true; cb(false); return; }
+      var v = cands[k++], started = false, done = false, to, hard;
+      function fin2(ok) {
+        if (done) return; done = true; clearTimeout(to); clearTimeout(hard);
+        if (ok) { if (st.mode === 'speaking') st.mode = 'idle'; cb(true); } else tryNext();
+      }
+      try {
+        syn.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.voice = v; u.lang = v.lang || (isBn ? 'bn-BD' : 'en-US'); u.rate = 1;
+        u.onstart = function () { started = true; };
+        u.onend = function () { fin2(true); };
+        u.onerror = function () { fin2(started); };
+        st.mode = 'speaking'; setStatus('বলছি...');
+        syn.speak(u);
+        to = setTimeout(function () { if (!started) { try { syn.cancel(); } catch (e) {} fin2(false); } }, 2500);
+        hard = setTimeout(function () { fin2(started); }, Math.max(8000, text.length * 180));
+      } catch (e) { fin2(false); }
+    }
+    tryNext();
   }
 
-  var useServer = false;
   function speak(text, cb) {
-    if (!syn || !window.SpeechSynthesisUtterance || useServer || !pickVoice()) { useServer = true; serverSpeak(text, cb); return; }
-    browserSpeak(text, function (ok) { if (ok) { if (cb) cb(); } else { useServer = true; serverSpeak(text, cb); } });
+    var isBn = /[\u0980-\u09FF]/.test(text);
+    if (!syn || !window.SpeechSynthesisUtterance || (isBn ? failBn : failEn) || !voicesFor(text).length) { serverSpeak(text, cb); return; }
+    browserSpeak(text, function (ok) { if (ok) { if (cb) cb(); } else { serverSpeak(text, cb); } });
   }
 
   function stopAll() {
