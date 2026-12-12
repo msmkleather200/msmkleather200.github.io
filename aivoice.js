@@ -1,0 +1,204 @@
+/* M/S, M.K. Leather: ভয়েস এআই সহকারী (শুধু ভয়েস, অর্ডার-সংক্রান্ত কোনো কাজ করে না) */
+(function () {
+  if (window.__mkai) return;
+  window.__mkai = 1;
+  var W = 'https://muddy-flower-d91b.msmkleather200.workers.dev/ai';
+  var GREET = 'আসসালামু আলাইকুম স্যার, আপনাকে কীভাবে সাহায্য করতে পারি?';
+  var CN = { wallet: 'মানিব্যাগ', shoe: 'জুতা', bag: 'ব্যাগ', belt: 'বেল্ট' };
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var syn = window.speechSynthesis;
+  var st = { open: false, min: false, mode: 'idle', hist: [], idle: 0, n: 0, rec: null, busy: false };
+  var fab, panel, msgs, interim, stat, mic, fb, fin;
+
+  var css = '' +
+    '.mkai-fab{position:fixed;right:12px;bottom:170px;z-index:54;width:56px;height:56px;border-radius:50%;border:2px solid #fff3c4;background:linear-gradient(135deg,#f3c94a,#d4a017 50%,#8a5a0b);color:#1a0f05;font:800 18px system-ui,sans-serif;cursor:pointer;box-shadow:0 0 16px rgba(243,201,74,.6),0 3px 10px rgba(0,0,0,.4)}' +
+    '.mkai-fab.act{animation:mkp 1.6s ease-in-out infinite}' +
+    '@keyframes mkp{0%,100%{box-shadow:0 0 0 0 rgba(243,201,74,.7)}50%{box-shadow:0 0 0 12px rgba(243,201,74,0)}}' +
+    '.mkai-w{position:relative;flex:1;min-width:0}.mkai-w input{width:100%;padding-right:52px}' +
+    '.mkai-sb{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:1px solid #8a5a0b;background:linear-gradient(135deg,#f3c94a,#d4a017);color:#1a0f05;font:800 13px system-ui,sans-serif;cursor:pointer;padding:0}' +
+    '.mkai-p{position:fixed;right:8px;bottom:96px;z-index:55;width:min(340px,calc(100% - 16px));max-height:66vh;display:flex;flex-direction:column;background:#1a0f05;border:2px solid #d4a537;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.55);transform:translateY(40px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;color:#f3e6c8;font-family:"Noto Sans Bengali",system-ui,sans-serif}' +
+    '.mkai-p.on{transform:translateY(0);opacity:1;pointer-events:auto}' +
+    '.mkai-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(212,165,55,.35)}' +
+    '.mkai-h i{flex:none;width:26px;height:26px;border-radius:50%;background:#d4a537;color:#1a0f05;font:800 12px/26px system-ui,sans-serif;text-align:center;font-style:normal}' +
+    '.mkai-h b{flex:1;font-size:14px;color:#e8c766}' +
+    '.mkai-x{width:28px;height:28px;border:1.5px solid #d4a537;border-radius:50%;background:none;color:#d4a537;font-size:14px;cursor:pointer;padding:0}' +
+    '.mkai-m{flex:1;min-height:90px;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}' +
+    '.mkai-b{max-width:88%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.5;word-break:break-word}' +
+    '.mkai-b.ai{align-self:flex-start;background:#2b1a0a;color:#f3e6c8}' +
+    '.mkai-b.me{align-self:flex-end;background:#d4a537;color:#1a0f05;font-weight:600}' +
+    '.mkai-b.sys{align-self:center;background:none;color:#e0b94a;font-size:12px;text-align:center}' +
+    '.mkai-c{align-self:stretch;display:flex;gap:8px;align-items:center;background:#3a2410;border:1px solid #d4a537;border-radius:10px;padding:8px 10px;font-size:12.5px}' +
+    '.mkai-c small{display:block;color:#e0b94a;font-size:11px}' +
+    '.mkai-i{min-height:18px;padding:0 14px;font-size:12px;color:#c9b98f}' +
+    '.mkai-f{display:flex;align-items:center;gap:12px;padding:10px 14px 14px}' +
+    '.mkai-mic{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:#d4a537;color:#1a0f05;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}' +
+    '.mkai-mic svg{width:26px;height:26px}' +
+    '.mkai-mic.ls{animation:mkp 1.2s ease-in-out infinite}' +
+    '.mkai-s{flex:1;font-size:13px;color:#e8c766}' +
+    '.mkai-fb{display:none;gap:6px;padding:0 12px 12px}.mkai-fb input{flex:1;min-width:0;padding:9px 12px;border-radius:18px;border:1px solid #d4a537;background:#2b1a0a;color:#f3e6c8;font:13px inherit}.mkai-fb button{padding:0 14px;border:0;border-radius:18px;background:#d4a537;color:#1a0f05;font-weight:700;cursor:pointer}' +
+    '@media(prefers-reduced-motion:reduce){.mkai-p{transition:none}.mkai-fab.act,.mkai-mic.ls{animation:none}}';
+
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function build() {
+    var s = el('style'); s.textContent = css; document.head.appendChild(s);
+    fab = el('button', 'mkai-fab', 'AI'); fab.setAttribute('aria-label', 'এআই সহকারী'); fab.onclick = toggle; document.body.appendChild(fab);
+    var inp = document.getElementById('q');
+    if (inp && inp.parentNode && !inp.parentNode.classList.contains('mkai-w')) {
+      var w = el('div', 'mkai-w'); inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+      var b = el('button', 'mkai-sb', 'AI'); b.type = 'button'; b.setAttribute('aria-label', 'এআই সহকারী'); b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (!st.open) openP(); }; w.appendChild(b);
+    }
+    panel = el('div', 'mkai-p');
+    panel.innerHTML = '<div class="mkai-h"><i>AI</i><b>M.K. এআই সহকারী</b><button class="mkai-x" aria-label="বন্ধ করুন">✕</button></div>' +
+      '<div class="mkai-m"></div><div class="mkai-i"></div>' +
+      '<div class="mkai-fb"><input placeholder="এখানে লিখুন..."><button>পাঠান</button></div>' +
+      '<div class="mkai-f"><button class="mkai-mic" aria-label="মাইক"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="mkai-s"></div></div>';
+    document.body.appendChild(panel);
+    msgs = panel.querySelector('.mkai-m'); interim = panel.querySelector('.mkai-i'); stat = panel.querySelector('.mkai-s');
+    mic = panel.querySelector('.mkai-mic'); fb = panel.querySelector('.mkai-fb'); fin = fb.querySelector('input');
+    panel.querySelector('.mkai-x').onclick = closeP;
+    mic.onclick = micTap;
+    fb.querySelector('button').onclick = function () { var t = fin.value.trim(); fin.value = ''; if (t) handle(t); };
+    fin.onkeydown = function (e) { if (e.key === 'Enter') { var t = fin.value.trim(); fin.value = ''; if (t) handle(t); } };
+    if (!SR) fb.style.display = 'flex';
+    if (syn && syn.onvoiceschanged !== undefined) syn.onvoiceschanged = function () {};
+  }
+
+  function addMsg(k, t) { var d = el('div', 'mkai-b ' + k); d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
+  function addChip(p) {
+    var d = el('div', 'mkai-c', '<div><b>' + esc(p.n) + '</b> · ৳' + esc(p.p) + '<small>পণ্যটি খোলা হচ্ছে →</small></div>');
+    msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+  }
+  function setStatus(t) { stat.textContent = t; mic.classList.toggle('ls', st.mode === 'listening'); }
+
+  function pickVoice() {
+    if (!syn) return null;
+    var v = syn.getVoices() || [];
+    for (var i = 0; i < v.length; i++) if (/^bn/i.test(v[i].lang)) return v[i];
+    return null;
+  }
+  function speak(text, cb) {
+    var done = false, to;
+    function fin2() { if (done) return; done = true; clearTimeout(to); if (st.mode === 'speaking') st.mode = 'idle'; if (cb) cb(); }
+    if (!syn || !window.SpeechSynthesisUtterance) { fin2(); return; }
+    try {
+      syn.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'bn-BD'; var v = pickVoice(); if (v) u.voice = v;
+      u.rate = 1; u.onend = fin2; u.onerror = fin2;
+      st.mode = 'speaking'; setStatus('বলছি...');
+      syn.speak(u);
+      to = setTimeout(fin2, Math.max(6000, text.length * 160));
+    } catch (e) { fin2(); }
+  }
+
+  function stopAll() {
+    try { if (st.rec) { st.rec.onend = null; st.rec.abort(); } } catch (e) {}
+    st.rec = null;
+    try { if (syn) syn.cancel(); } catch (e) {}
+    st.mode = 'idle';
+  }
+
+  function listen() {
+    if (!st.open) return;
+    if (!SR) { setStatus('এই ব্রাউজারে ভয়েস শোনা চলে না। নিচে লিখুন।'); return; }
+    try { if (st.rec) { st.rec.onend = null; st.rec.abort(); } } catch (e) {}
+    var rec = new SR(), got = false;
+    rec.lang = 'bn-BD'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onresult = function (e) {
+      var t = '', final = false;
+      for (var i = e.resultIndex; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) final = true; }
+      interim.textContent = t;
+      if (final && !got) { got = true; interim.textContent = ''; handle(t); }
+    };
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        got = true; st.mode = 'idle'; addMsg('sys', 'মাইকের অনুমতি দিন, তারপর মাইক বোতাম চাপুন।'); setStatus('মাইক বন্ধ আছে');
+      }
+    };
+    rec.onend = function () {
+      if (got || !st.open) return;
+      if (st.mode === 'listening') {
+        st.idle++;
+        if (st.idle < 2) listen(); else { st.mode = 'idle'; setStatus('মাইক চেপে বলুন'); }
+      }
+    };
+    st.rec = rec; st.mode = 'listening'; setStatus('শুনছি... বলুন');
+    try { rec.start(); } catch (e) { st.mode = 'idle'; setStatus('মাইক চেপে বলুন'); }
+  }
+
+  function micTap() {
+    if (st.mode === 'listening') { stopAll(); setStatus('মাইক চেপে বলুন'); return; }
+    if (st.mode === 'thinking') return;
+    stopAll(); st.idle = 0; listen();
+  }
+
+  function prodText() {
+    try {
+      return P.map(function (x) {
+        return '[' + x.id + '] ' + x.n + ' | ক্যাটাগরি: ' + (CN[x.c] || x.c) + ' (' + x.c + ') | দাম ৳' + x.p + (x.o ? ' (আগে ৳' + x.o + ')' : '') +
+          ' | রং: ' + (x.col || []).join('/') + (x.sz && x.sz.length ? ' | সাইজ: ' + x.sz.join('/') : '') +
+          (x.desc ? ' | ' + String(x.desc).slice(0, 80).replace(/\s+/g, ' ') : '');
+      }).join('\n');
+    } catch (e) { return ''; }
+  }
+
+  function doAction(a) {
+    try {
+      if (!a || !a.type) return false;
+      if (a.type === 'open') {
+        var p = null; for (var i = 0; i < P.length; i++) if (String(P[i].id) === String(a.id)) p = P[i];
+        if (!p) return false;
+        addChip(p); minimize(); setTimeout(function () { showP(p.id); }, 250); return true;
+      }
+      if (a.type === 'cat' && CN[a.cat]) { minimize(); setTimeout(function () { catM(a.cat); }, 250); return true; }
+      if (a.type === 'search' && a.q) {
+        minimize();
+        setTimeout(function () { try { closeM(); } catch (e) {} var inp = document.getElementById('q'); if (inp) inp.value = a.q; q = a.q; render(); window.scrollTo(0, 0); }, 250);
+        return true;
+      }
+    } catch (e) { console.error(e); }
+    return false;
+  }
+
+  async function handle(text) {
+    text = String(text || '').trim().slice(0, 300);
+    if (!text || st.busy) return;
+    if (st.n >= 40) { addMsg('sys', 'আজকের জন্য প্রশ্নের সীমা শেষ। কাস্টমার কেয়ারে ০১৮৪৫৯০৭৩২১ নম্বরে যোগাযোগ করুন।'); return; }
+    st.busy = true; st.n++; st.idle = 0;
+    stopAll(); st.mode = 'thinking'; setStatus('ভাবছি...');
+    addMsg('me', text); st.hist.push({ from: 'user', text: text });
+    var reply = '', action = null;
+    try {
+      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 20000);
+      var r = await fetch(W, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ messages: st.hist.slice(-8), products: prodText(), dhaka: (typeof ST !== 'undefined' && ST.dhaka) || 80, out: (typeof ST !== 'undefined' && ST.out) || 130 })
+      });
+      clearTimeout(tm);
+      var j = await r.json(); reply = (j && j.reply) || ''; action = j && j.action;
+    } catch (e) { reply = ''; }
+    st.busy = false;
+    if (!reply) reply = 'দুঃখিত স্যার, এখন উত্তর দিতে পারছি না। কাস্টমার কেয়ারে ০১৮৪৫৯০৭৩২১ নম্বরে কল করুন।';
+    st.hist.push({ from: 'ai', text: reply });
+    if (!st.open && !st.min) return;
+    addMsg('ai', reply);
+    var acted = doAction(action);
+    speak(reply, function () { if (!acted && st.open) { st.idle = 0; listen(); } else { setStatus('মাইক চেপে বলুন'); } });
+  }
+
+  function openP() {
+    if (st.open) return;
+    st.open = true; panel.classList.add('on'); fab.classList.add('act');
+    if (st.min) { st.min = false; st.idle = 0; listen(); return; }
+    msgs.innerHTML = ''; st.hist = []; st.idle = 0; st.busy = false;
+    addMsg('ai', GREET);
+    speak(GREET, function () { if (st.open) { st.idle = 0; listen(); } });
+  }
+  function closeP() { st.open = false; st.min = false; panel.classList.remove('on'); fab.classList.remove('act'); stopAll(); }
+  function minimize() { st.open = false; st.min = true; panel.classList.remove('on'); try { if (st.rec) { st.rec.onend = null; st.rec.abort(); } } catch (e) {} st.rec = null; }
+  function toggle() { if (st.open) closeP(); else openP(); }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
