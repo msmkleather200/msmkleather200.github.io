@@ -16,7 +16,7 @@ button{display:block;width:100%;padding:14px;margin:8px 0;border:0;border-radius
 <script>
 var L=document.getElementById('log'),T='আসসালামু আলাইকুম স্যার, আপনাকে কীভাবে সাহায্য করতে পারি?';
 var TTS='https://muddy-flower-d91b.msmkleather200.workers.dev/tts';
-function log(t){L.textContent+=t+'\\n'}
+function log(t){L.textContent+=t+'\n'}
 log('ব্রাউজার: '+navigator.userAgent.slice(0,90));
 var syn=window.speechSynthesis;
 function voices(){var v=(syn&&syn.getVoices())||[];return v}
@@ -25,6 +25,7 @@ log('ফোনে মোট ভয়েস: '+v.length+' | বাংলা: '+b
 info();if(syn)syn.onvoiceschanged=function(){log('(ভয়েস তালিকা হালনাগাদ)');info()};
 document.getElementById('b1').onclick=function(){
  if(!syn||!window.SpeechSynthesisUtterance){log('এই ব্রাউজারে ফোনের ভয়েস নেই।');return}
+ if(!voices().length){log('ভয়েসের তালিকা এখনো লোড হয়নি। ৫ সেকেন্ড পর আবার চাপুন।');return}
  var b=voices().filter(function(x){return /^bn/i.test(x.lang)||/bengali|bangla/i.test(x.name)})[0];
  var u=new SpeechSynthesisUtterance(T);if(b){u.voice=b;u.lang=b.lang}else u.lang='bn-BD';
  u.onstart=function(){log('ফোনের ভয়েস: শুরু হয়েছে')};u.onend=function(){log('ফোনের ভয়েস: শেষ')};u.onerror=function(e){log('ফোনের ভয়েস এরর: '+(e.error||'?'))};
@@ -35,13 +36,14 @@ function wav(b64,rate){var bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),
  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n,true);
  var u=new Uint8Array(buf,44);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);return new Blob([buf],{type:'audio/wav'})}
 document.getElementById('b2').onclick=function(){
- log('সার্ভারে ভয়েস চাওয়া হচ্ছে...');
- fetch(TTS,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:T})}).then(function(r){log('সার্ভারের স্ট্যাটাস: '+r.status);return r.json()}).then(function(j){
+ var t0=Date.now(),ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},25000);
+ log('সার্ভারে ভয়েস চাওয়া হচ্ছে... (২৫ সেকেন্ড পর্যন্ত অপেক্ষা করবে)');
+ fetch(TTS,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({text:T})}).then(function(r){clearTimeout(tm);log('সার্ভারের স্ট্যাটাস: '+r.status+' ('+Math.round((Date.now()-t0)/100)/10+' সেকেন্ড)');return r.json()}).then(function(j){
   log('ok='+j.ok+(j.why?' কারণ='+j.why:'')+' | mime='+(j.mime||'-')+' | অডিও আকার='+(j.audio?j.audio.length:0));
   if(!j.ok||!j.audio)return;
-  var m=/rate=(\\d+)/.exec(j.mime||''),rate=m?parseInt(m[1],10):24000;
+  var m=/rate=(\d+)/.exec(j.mime||''),rate=m?parseInt(m[1],10):24000;
   var a=new Audio(URL.createObjectURL(wav(j.audio,rate)));
   a.onended=function(){log('সার্ভারের ভয়েস: শেষ')};a.onerror=function(){log('অডিও চালাতে এরর')};
   var p=a.play();if(p&&p.then)p.then(function(){log('সার্ভারের ভয়েস: চলছে (শব্দ না এলে মিডিয়া ভলিউম দেখুন)')}).catch(function(e){log('play() আটকে দিয়েছে: '+e.name)});
- }).catch(function(e){log('ফেচ এরর: '+e.message)})};
+ }).catch(function(e){clearTimeout(tm);log('ফেচ এরর/সময় শেষ: '+e.message)})};
 </script></body></html>
