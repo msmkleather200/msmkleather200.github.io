@@ -62,7 +62,7 @@
     fb.querySelector('button').onclick = function () { var t = fin.value.trim(); fin.value = ''; if (t) handle(t); };
     fin.onkeydown = function (e) { if (e.key === 'Enter') { var t = fin.value.trim(); fin.value = ''; if (t) handle(t); } };
     if (!SR) fb.style.display = 'flex';
-    if (syn && syn.onvoiceschanged !== undefined) syn.onvoiceschanged = loadVoices;
+    if (syn) try { loadVoices(); syn.onvoiceschanged = loadVoices; } catch (e) {}
   }
 
   function addMsg(k, t) { var d = el('div', 'mkai-b ' + k); d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
@@ -121,8 +121,9 @@
     function fin2() { if (done) return; done = true; if (id === spkId && st.mode === 'speaking') st.mode = 'idle'; if (cb) cb(); }
     st.mode = 'speaking'; setStatus('বলছি...');
     var useCache = (text === GREET && gUrl);
+    var ctl = new AbortController(), tmo = setTimeout(function () { ctl.abort(); }, 15000);
     var get = useCache ? Promise.resolve(gUrl) : fetch(TTS, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ text: text })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.ok || !j.audio) throw new Error('no-audio');
       var m = /rate=(\d+)/.exec(j.mime || ''), rate = m ? parseInt(m[1], 10) : 24000;
@@ -131,6 +132,7 @@
       return url;
     });
     get.then(function (url) {
+      clearTimeout(tmo);
       if (id !== spkId || !st.open && !st.min) { fin2(); return; }
       if (!aud) aud = new Audio();
       aud.onended = fin2;
@@ -138,7 +140,7 @@
       aud.src = url;
       var pr = aud.play();
       if (pr && pr.catch) pr.catch(function () { addMsg('sys', 'ব্রাউজার ভয়েস আটকে দিয়েছে। মাইক বোতাম চাপুন।'); fin2(); });
-    }).catch(function () { addMsg('sys', 'ভয়েস আনা যায়নি। উত্তর লেখায় দেখুন।'); fin2(); });
+    }).catch(function () { clearTimeout(tmo); addMsg('sys', 'ভয়েস আসতে দেরি হচ্ছে বা আনা যায়নি। উত্তর লেখায় দেখুন।'); fin2(); });
   }
 
   function browserSpeak(text, cb) {
@@ -154,7 +156,7 @@
       try {
         syn.cancel();
         var u = new SpeechSynthesisUtterance(text);
-        u.voice = v; u.lang = v.lang || (isBn ? 'bn-BD' : 'en-US'); u.rate = 1;
+        u.voice = v; u.lang = String(v.lang || (isBn ? 'bn-BD' : 'en-US')).replace('_', '-'); u.rate = 1;
         u.onstart = function () { started = true; };
         u.onend = function () { fin2(true); };
         u.onerror = function () { fin2(started); };
@@ -168,9 +170,16 @@
   }
 
   function speak(text, cb) {
-    var isBn = /[\u0980-\u09FF]/.test(text);
-    if (!syn || !window.SpeechSynthesisUtterance || (isBn ? failBn : failEn) || !voicesFor(text).length) { serverSpeak(text, cb); return; }
-    browserSpeak(text, function (ok) { if (ok) { if (cb) cb(); } else { serverSpeak(text, cb); } });
+    var isBn = /[\u0980-\u09FF]/.test(text), went = false;
+    function go() {
+      if (went) return; went = true;
+      if (!syn || !window.SpeechSynthesisUtterance || (isBn ? failBn : failEn) || !voicesFor(text).length) { serverSpeak(text, cb); return; }
+      browserSpeak(text, function (ok) { if (ok) { if (cb) cb(); } else { serverSpeak(text, cb); } });
+    }
+    if (syn && !loadVoices().length) {
+      var t0 = setTimeout(go, 1200);
+      syn.onvoiceschanged = function () { clearTimeout(t0); syn.onvoiceschanged = loadVoices; loadVoices(); go(); };
+    } else go();
   }
 
   function stopAll() {
