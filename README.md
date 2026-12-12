@@ -122,6 +122,7 @@
 | `orderid.js` | অ্যাডমিন অর্ডারের সংক্ষিপ্ত ID/সার্চ-সংক্রান্ত UI |
 | `mail.js` | অর্ডার স্ট্যাটাস বদলালে EmailJS দিয়ে ইমেইল |
 | `ai.js` | গ্রাহক চ্যাটে AI-সহায়ক উত্তর ও লিংক clickable করা |
+| `aivoice.js` | গ্রাহকের জন্য আলাদা ভয়েস AI সহকারী: বাংলা voice input/output, পণ্য/ক্যাটাগরি খোঁজা ও পণ্য খোলা |
 | `anim.js` | UI অ্যানিমেশন, শব্দ/ভাইব্রেশন, ভাউচার ও কার্ট অ্যানিমেশন |
 | `worker.js` | Cloudflare Worker API: push notification এবং অন্যান্য সার্ভার-সাইড সহায়ক endpoint |
 | `sw.js` | গ্রাহকের PWA service worker |
@@ -230,3 +231,58 @@
 - পুরোনো Android/browser-এ PWA install এবং service worker update।
 
 **এই README-ই প্রকল্পের বর্তমান ব্যাখ্যা ও কাজের নির্দেশিকা।** নতুন ফিচার যোগ হলে এই ফাইলও একই commit-এ আপডেট করতে হবে।
+
+
+---
+
+## 12. ভয়েস AI সহকারী — `aivoice.js`
+
+### বর্তমানে কোডে যোগ করা আছে
+
+`index.html`-এ নিচের script যুক্ত করা হয়েছে, তাই পেজ লোড হলে আলাদা ভয়েস সহকারী চালু হওয়ার কথা:
+
+```html
+<script src="aivoice.js?v=1" defer></script>
+```
+
+`aivoice.js`-এর বর্তমান কোডে পাওয়া সুবিধাগুলো:
+
+1. পেজে ভাসমান **AI** বাটন এবং সার্চ বক্সের পাশে AI বাটন যোগ করে।
+2. AI প্যানেলে বাংলা শুভেচ্ছা ও কথোপকথন দেখায়।
+3. ব্রাউজারের Speech Recognition থাকলে `bn-BD` ভাষায় মাইক্রোফোন দিয়ে কথা শোনে।
+4. ব্যবহারকারীর কথা লেখা হিসেবে দেখায় এবং AI Worker-এর `/ai` endpoint-এ পাঠায়।
+5. AI উত্তর টেক্সট হিসেবে দেখায় এবং কথা শুনিয়ে দেয়।
+6. বাংলা browser voice পাওয়া গেলে সেটি ব্যবহার করে; না থাকলে Worker-এর `/tts` endpoint থেকে অডিও আনার চেষ্টা করে।
+7. TTS অডিও WAV হিসেবে তৈরি করে প্লে করে; প্রথম শুভেচ্ছার অডিও একই প্যানেল সেশনে cache করার ব্যবস্থা আছে।
+8. ভয়েস সুবিধা না থাকলে নিচে লিখে প্রশ্ন পাঠানোর text fallback দেখায়।
+9. AI-কে সাম্প্রতিক সর্বোচ্চ ৮টি কথোপকথনের message, পণ্যের তালিকা এবং ঢাকা/বাইরের delivery charge পাঠায়।
+10. AI response-এ অনুমোদিত action এলে পণ্য খোলা, ক্যাটাগরি খোলা অথবা সার্চ চালানোর ব্যবস্থা আছে।
+11. একবারে একটি প্রশ্ন process করে এবং প্রতি পেজ-লোডে সর্বোচ্চ ৪০টি প্রশ্নের client-side সীমা রাখে।
+12. মাইক বন্ধ/চালু, প্যানেল খোলা/বন্ধ, minimize এবং speech stop করার ব্যবস্থা আছে।
+
+### এই ভয়েস AI-তে এখনো যোগ করা নেই
+
+নিচের কাজগুলো `aivoice.js`-এর বর্তমান কোডে পাওয়া যায়নি; আলাদা করে তৈরি ও পরীক্ষা না করা পর্যন্ত এগুলো আছে বলে ধরা যাবে না:
+
+- AI-এর মাধ্যমে সরাসরি অর্ডার তৈরি বা checkout সম্পন্ন করা।
+- কার্টে পণ্য যোগ/বাদ দেওয়া বা পরিমাণ পরিবর্তন।
+- Cash on Delivery নিশ্চিত করা বা পেমেন্ট নেওয়া।
+- আগের অর্ডার খোঁজা, অর্ডার ট্র্যাক করা বা অর্ডার বাতিল/এডিট করা।
+- গ্রাহকের ব্যক্তিগত প্রোফাইল, ঠিকানা বা GPS দেখা/পরিবর্তন করা।
+- অ্যাডমিনের কাজ করা—পণ্য/দাম/ভাউচার/অর্ডার পরিবর্তন বা গ্রাহককে মেসেজ পাঠানো।
+- প্যানেল বন্ধ থাকা অবস্থায় wake word দিয়ে সবসময় ব্যাকগ্রাউন্ডে শোনা।
+- পেজ রিফ্রেশ বা নতুন করে খুললে আগের voice conversation মনে রাখা; নতুন প্যানেল session শুরু হলে history reset হয়।
+- গ্রাহককে নিজের পছন্দমতো voice নির্বাচন করার UI।
+- ৪০ প্রশ্নের সীমা server-side account অনুযায়ী enforce করা; বর্তমান counter JavaScript page state-এ থাকে।
+
+### নির্ভরতা ও বাস্তব পরীক্ষা
+
+- AI উত্তর: Cloudflare Worker-এর `https://muddy-flower-d91b.msmkleather200.workers.dev/ai` endpoint।
+- Server voice: একই Worker-এর `/tts` endpoint।
+- Microphone: browser-এর Speech Recognition API ও microphone permission।
+- Browser speech: `speechSynthesis` এবং Bengali voice availability।
+- Product action: মূল `index.html`-এর `P`, `showP()`, `catM()`, `render()` ও search variable/function-এর ওপর নির্ভরশীল।
+
+**পরীক্ষার অবস্থা:** GitHub source-এ script সংযুক্ত এবং `aivoice.js` ফাইলে উপরের logic আছে—এটি যাচাই করা হয়েছে। কিন্তু Android Chrome-এ microphone permission, বাংলা voice, Worker AI response, server TTS, product action এবং fallback বাস্তবে সফলভাবে চলে কি না—এগুলো এখনো আলাদা করে পরীক্ষা করা হয়নি। Worker endpoint-এর configuration/limits-ও source file দেখে নিশ্চিত করা যায় না।
+
+ভবিষ্যতে ভয়েস AI-তে নতুন কাজ যোগ হলে এই README-র “যোগ করা আছে” এবং “এখনো যোগ করা নেই” অংশ দুটো একই সঙ্গে আপডেট করতে হবে।
