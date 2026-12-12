@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ভয়েস টেস্ট</title>
+<style>
+body{font-family:"Noto Sans Bengali",system-ui,sans-serif;background:#fffaf0;color:#2b1500;margin:0;padding:16px}
+h1{font-size:20px;margin:0 0 10px}
+button{display:block;width:100%;padding:14px;margin:8px 0;border:0;border-radius:10px;background:#d4a017;color:#1a1000;font-size:16px;font-weight:700}
+#log{white-space:pre-wrap;word-break:break-word;background:#1a0f05;color:#f3e6c8;border-radius:10px;padding:12px;font-size:13px;line-height:1.6;min-height:120px;margin-top:10px}
+</style></head><body>
+<h1>ভয়েস টেস্ট</h1>
+<p style="font-size:13px">ফোনের মিডিয়া ভলিউম একটু বাড়িয়ে নিন। তারপর নিচের বোতাম চাপুন, আর স্ক্রিনের লেখাটার স্ক্রিনশট পাঠান।</p>
+<button id="b1">১. ফোনের নিজের ভয়েসে বলো</button>
+<button id="b2">২. সার্ভারের (Gemini) ভয়েসে বলো</button>
+<div id="log"></div>
+<script>
+var L=document.getElementById('log'),T='আসসালামু আলাইকুম স্যার, আপনাকে কীভাবে সাহায্য করতে পারি?';
+var TTS='https://muddy-flower-d91b.msmkleather200.workers.dev/tts';
+function log(t){L.textContent+=t+'\\n'}
+log('ব্রাউজার: '+navigator.userAgent.slice(0,90));
+var syn=window.speechSynthesis;
+function voices(){var v=(syn&&syn.getVoices())||[];return v}
+function info(){var v=voices(),b=v.filter(function(x){return /^bn/i.test(x.lang)||/bengali|bangla/i.test(x.name)}),e=v.filter(function(x){return /^en/i.test(x.lang)});
+log('ফোনে মোট ভয়েস: '+v.length+' | বাংলা: '+b.length+(b.length?' ('+b.map(function(x){return x.lang}).join(',')+')':'')+' | ইংরেজি: '+e.length)}
+info();if(syn)syn.onvoiceschanged=function(){log('(ভয়েস তালিকা হালনাগাদ)');info()};
+document.getElementById('b1').onclick=function(){
+ if(!syn||!window.SpeechSynthesisUtterance){log('এই ব্রাউজারে ফোনের ভয়েস নেই।');return}
+ var b=voices().filter(function(x){return /^bn/i.test(x.lang)||/bengali|bangla/i.test(x.name)})[0];
+ var u=new SpeechSynthesisUtterance(T);if(b){u.voice=b;u.lang=b.lang}else u.lang='bn-BD';
+ u.onstart=function(){log('ফোনের ভয়েস: শুরু হয়েছে')};u.onend=function(){log('ফোনের ভয়েস: শেষ')};u.onerror=function(e){log('ফোনের ভয়েস এরর: '+(e.error||'?'))};
+ log('ফোনের ভয়েসে বলার চেষ্টা... '+(b?'ভয়েস: '+b.name:'বাংলা ভয়েস পাওয়া যায়নি'));
+ syn.cancel();syn.speak(u)};
+function wav(b64,rate){var bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf);
+ function w(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+ w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n,true);
+ var u=new Uint8Array(buf,44);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);return new Blob([buf],{type:'audio/wav'})}
+document.getElementById('b2').onclick=function(){
+ log('সার্ভারে ভয়েস চাওয়া হচ্ছে...');
+ fetch(TTS,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:T})}).then(function(r){log('সার্ভারের স্ট্যাটাস: '+r.status);return r.json()}).then(function(j){
+  log('ok='+j.ok+(j.why?' কারণ='+j.why:'')+' | mime='+(j.mime||'-')+' | অডিও আকার='+(j.audio?j.audio.length:0));
+  if(!j.ok||!j.audio)return;
+  var m=/rate=(\\d+)/.exec(j.mime||''),rate=m?parseInt(m[1],10):24000;
+  var a=new Audio(URL.createObjectURL(wav(j.audio,rate)));
+  a.onended=function(){log('সার্ভারের ভয়েস: শেষ')};a.onerror=function(){log('অডিও চালাতে এরর')};
+  var p=a.play();if(p&&p.then)p.then(function(){log('সার্ভারের ভয়েস: চলছে (শব্দ না এলে মিডিয়া ভলিউম দেখুন)')}).catch(function(e){log('play() আটকে দিয়েছে: '+e.name)});
+ }).catch(function(e){log('ফেচ এরর: '+e.message)})};
+</script></body></html>
