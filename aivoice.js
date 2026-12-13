@@ -205,6 +205,8 @@
     rec.onerror = function (e) {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         got = true; st.mode = 'idle'; addMsg('sys', 'মাইকের অনুমতি দিন, তারপর মাইক বোতাম চাপুন।'); setStatus('মাইক বন্ধ আছে');
+      } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        got = true; st.mode = 'idle'; addMsg('sys', 'মাইক সমস্যা (' + e.error + ')। মাইক বোতাম আবার চাপুন, না হলে নিচে লিখুন।'); setStatus('মাইক চেপে বলুন'); fb.style.display = 'flex';
       }
     };
     rec.onend = function () {
