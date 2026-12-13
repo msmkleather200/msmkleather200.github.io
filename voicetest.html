@@ -29,7 +29,7 @@ document.getElementById('b1').onclick=function(){
  if(!voices().length){log('ভয়েসের তালিকা এখনো লোড হয়নি। ৫ সেকেন্ড পর আবার চাপুন।');return}
  var b=voices().filter(function(x){return /^bn/i.test(x.lang)||/bengali|bangla/i.test(x.name)})[0];
  var u=new SpeechSynthesisUtterance(T);if(b){u.voice=b;u.lang=b.lang}else u.lang='bn-BD';
- u.onstart=function(){log('ফোনের ভয়েস: শুরু হয়েছে')};u.onend=function(){log('ফোনের ভয়েস: শেষ')};u.onerror=function(e){log('ফোনের ভয়েস এরর: '+(e.error||'?'))};
+ var st0=false;u.onstart=function(){st0=true;log('ফোনের ভয়েস: শুরু হয়েছে')};u.onend=function(){log(st0?'ফোনের ভয়েস: শেষ':'ফোনের ভয়েস: শুরু না হয়েই শেষ (এই ভয়েসের ডেটা ফোনে নামানো নেই)')};u.onerror=function(e){log('ফোনের ভয়েস এরর: '+(e.error||'?'))};
  log('ফোনের ভয়েসে বলার চেষ্টা... '+(b?'ভয়েস: '+b.name:'বাংলা ভয়েস পাওয়া যায়নি'));
  syn.cancel();syn.speak(u)};
 function wav(b64,rate){var bin=atob(b64),n=bin.length,buf=new ArrayBuffer(44+n),v=new DataView(buf);
