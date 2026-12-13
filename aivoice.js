@@ -148,7 +148,7 @@
     if (!cands.length) { cb(false); return; }
     function tryNext() {
       if (k >= cands.length || k >= 2) { if (isBn) failBn = true; else failEn = true; cb(false); return; }
-      var v = cands[k++], started = false, done = false, to, hard;
+      var v = cands[k++], started = false, done = false, to, hard, t0 = Date.now();
       function fin2(ok) {
         if (done) return; done = true; clearTimeout(to); clearTimeout(hard);
         if (ok) { if (st.mode === 'speaking') st.mode = 'idle'; cb(true); } else tryNext();
@@ -158,7 +158,7 @@
         var u = new SpeechSynthesisUtterance(text);
         u.voice = v; u.lang = String(v.lang || (isBn ? 'bn-BD' : 'en-US')).replace('_', '-'); u.rate = 1;
         u.onstart = function () { started = true; };
-        u.onend = function () { fin2(true); };
+        u.onend = function () { fin2(started || (Date.now() - t0) > 1500); };
         u.onerror = function () { fin2(started); };
         st.mode = 'speaking'; setStatus('বলছি...');
         syn.speak(u);
