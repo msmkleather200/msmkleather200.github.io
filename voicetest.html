@@ -12,6 +12,7 @@ button{display:block;width:100%;padding:14px;margin:8px 0;border:0;border-radius
 <p style="font-size:13px">ফোনের মিডিয়া ভলিউম একটু বাড়িয়ে নিন। তারপর নিচের বোতাম চাপুন, আর স্ক্রিনের লেখাটার স্ক্রিনশট পাঠান।</p>
 <button id="b1">১. ফোনের নিজের ভয়েসে বলো</button>
 <button id="b2">২. সার্ভারের (Gemini) ভয়েসে বলো</button>
+<button id="b3">৩. মাইক টেস্ট (চাপার পর কিছু বলুন)</button>
 <div id="log"></div>
 <script>
 var L=document.getElementById('log'),T='আসসালামু আলাইকুম স্যার, আপনাকে কীভাবে সাহায্য করতে পারি?';
@@ -46,4 +47,14 @@ document.getElementById('b2').onclick=function(){
   a.onended=function(){log('সার্ভারের ভয়েস: শেষ')};a.onerror=function(){log('অডিও চালাতে এরর')};
   var p=a.play();if(p&&p.then)p.then(function(){log('সার্ভারের ভয়েস: চলছে (শব্দ না এলে মিডিয়া ভলিউম দেখুন)')}).catch(function(e){log('play() আটকে দিয়েছে: '+e.name)});
  }).catch(function(e){clearTimeout(tm);log('ফেচ এরর/সময় শেষ: '+e.message)})};
+document.getElementById('b3').onclick=function(){
+ var SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SRc){log('এই ব্রাউজারে মাইক-শোনা (SpeechRecognition) নেই।');return}
+ var r=new SRc();r.lang='bn-BD';r.interimResults=true;r.continuous=false;
+ ['start','audiostart','soundstart','speechstart','speechend','audioend','end','nomatch'].forEach(function(n){r['on'+n]=function(){log('মাইক ঘটনা: '+n)}});
+ r.onresult=function(e){var s='';for(var i=e.resultIndex;i<e.results.length;i++)s+=e.results[i][0].transcript;log('শুনেছি: '+s+(e.results[e.results.length-1].isFinal?' (চূড়ান্ত)':''))};
+ r.onerror=function(e){log('মাইক এরর: '+e.error+(e.message?' - '+e.message:''))};
+ log('মাইক চালু হচ্ছে... এখন কিছু বলুন (৮ সেকেন্ডের মধ্যে)');
+ try{r.start()}catch(x){log('start এরর: '+x.message)}
+ setTimeout(function(){try{r.stop()}catch(x){}},8000)};
 </script></body></html>
