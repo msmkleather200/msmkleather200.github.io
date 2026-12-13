@@ -72,7 +72,7 @@
   }
   function setStatus(t) { stat.textContent = t; mic.classList.toggle('ls', st.mode === 'listening'); }
 
-  var TTS = W.replace(/\/ai$/, '/tts');
+  var TTS = W.replace(/\\/ai$/, '/tts');
   var aud = null, gUrl = null, spkId = 0;
 
   function pcm2wav(b64, rate) {
@@ -110,7 +110,7 @@
     return 99;
   }
   function voicesFor(text) {
-    var bn = /[\u0980-\u09FF]/.test(text), all = loadVoices(), out = [];
+    var bn = /[\\u0980-\\u09FF]/.test(text), all = loadVoices(), out = [];
     for (var i = 0; i < all.length; i++) { var r = rank(all[i], bn); if (r < 99) out.push({ v: all[i], r: r }); }
     out.sort(function (x, y) { return x.r - y.r; });
     return out.map(function (x) { return x.v; }).slice(0, 4);
@@ -126,7 +126,7 @@
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ text: text })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.ok || !j.audio) throw new Error('no-audio');
-      var m = /rate=(\d+)/.exec(j.mime || ''), rate = m ? parseInt(m[1], 10) : 24000;
+      var m = /rate=(\\d+)/.exec(j.mime || ''), rate = m ? parseInt(m[1], 10) : 24000;
       var url = URL.createObjectURL(pcm2wav(j.audio, rate));
       if (text === GREET) gUrl = url;
       return url;
@@ -144,7 +144,7 @@
   }
 
   function browserSpeak(text, cb) {
-    var cands = voicesFor(text), k = 0, isBn = /[\u0980-\u09FF]/.test(text);
+    var cands = voicesFor(text), k = 0, isBn = /[\\u0980-\\u09FF]/.test(text);
     if (!cands.length) { cb(false); return; }
     function tryNext() {
       if (k >= cands.length || k >= 2) { if (isBn) failBn = true; else failEn = true; cb(false); return; }
@@ -170,7 +170,7 @@
   }
 
   function speak(text, cb) {
-    var isBn = /[\u0980-\u09FF]/.test(text), went = false;
+    var isBn = /[\\u0980-\\u09FF]/.test(text), went = false;
     function go() {
       if (went) return; went = true;
       if (!syn || !window.SpeechSynthesisUtterance || (isBn ? failBn : failEn) || !voicesFor(text).length) { serverSpeak(text, cb); return; }
@@ -231,8 +231,8 @@
       return P.map(function (x) {
         return '[' + x.id + '] ' + x.n + ' | ক্যাটাগরি: ' + (CN[x.c] || x.c) + ' (' + x.c + ') | দাম ৳' + x.p + (x.o ? ' (আগে ৳' + x.o + ')' : '') +
           ' | রং: ' + (x.col || []).join('/') + (x.sz && x.sz.length ? ' | সাইজ: ' + x.sz.join('/') : '') +
-          (x.desc ? ' | ' + String(x.desc).slice(0, 80).replace(/\s+/g, ' ') : '');
-      }).join('\n');
+          (x.desc ? ' | ' + String(x.desc).slice(0, 80).replace(/\\s+/g, ' ') : '');
+      }).join('\\n');
     } catch (e) { return ''; }
   }
 
