@@ -65,7 +65,14 @@
     if (syn) try { loadVoices(); syn.onvoiceschanged = loadVoices; } catch (e) {}
   }
 
-  function addMsg(k, t) { var d = el('div', 'mkai-b ' + k); d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; }
+  function addMsg(k, t) {
+    var d = el('div', 'mkai-b ' + k); d.textContent = t;
+    if (k === 'ai') {
+      d.textContent = '🔊 ' + t; d.style.cursor = 'pointer'; d.title = 'চাপলে আবার শুনতে পাবেন';
+      d.onclick = function () { stopAll(); speak(t, function () { setStatus('মাইক চেপে বলুন'); }); };
+    }
+    msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d;
+  }
   function addChip(p) {
     var d = el('div', 'mkai-c', '<div><b>' + esc(p.n) + '</b> · ৳' + esc(p.p) + '<small>পণ্যটি খোলা হচ্ছে →</small></div>');
     msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
